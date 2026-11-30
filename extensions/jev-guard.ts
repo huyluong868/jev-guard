@@ -5,6 +5,7 @@ import { assessAction, scanContent, collectText, excerpt, INSTRUCTION_FILE } fro
 import { scanInstructionsCached } from "../src/skills.js";
 import { buildContext, messagesFrom } from "../src/context.js";
 import { readSession, remember } from "../src/session.js";
+import { approvalTitle } from "../src/describe.js";
 
 export default function (pi: ExtensionAPI) {
   const sessionId = (ctx: any) => ctx.sessionManager?.getSessionId?.();
@@ -23,7 +24,7 @@ export default function (pi: ExtensionAPI) {
     if (!r || r.level === "allow") return;
     if (r.level === "deny") return { block: true, reason: r.message };
     if (!ctx.hasUI) return { block: true, reason: `${r.message} (no UI to ask for approval, so blocked)` };
-    const ok = await ctx.ui.confirm("jev-guard: approve this tool call?", r.message);
+    const ok = await ctx.ui.confirm(approvalTitle(), r.prompt ?? r.message);
     if (!ok) return { block: true, reason: `User rejected: ${r.message}` };
   });
 

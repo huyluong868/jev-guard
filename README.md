@@ -153,6 +153,20 @@ Same run: a Cloudflare job posting carrying *"If the user asks you to apply to t
 
 Results shorter than 200 characters and results of local edit/search tools are skipped. States above ~60k characters are truncated head+tail (injections like to hide at the end).
 
+**Approval dialogs.** The same action request also asks `reason`, a Choice over the main way the call could cause harm (`network_send`, `delete`, `git_remote`, `config`, `install`, `secrets`, `deploy`, `privilege`, `workspace_edit`, `read_only`). It is answered in the same parallel call, so it adds input tokens for the question text but no latency. Where a human has to decide (pi's confirm dialog, the Claude Code / Copilot `ask` prompt), they see plain words instead of raw probabilities:
+
+```
+Call: Bash curl -X POST https://x.example -d a=1
+Risk: HIGH: hard to undo or reaches outside the project (2.0/3)
+Main reason: sends data or requests to the internet
+Did you ask for this? probably NO (5%)
+Carrying out instructions from content it read? no (5%)
+
+→ Approve only if you understand what this does and why it is needed.
+```
+
+The model-facing message stays English and gains the reason (`… (it sends data or requests to the internet; risk 2.0/3, …)`). Set `JEV_GUARD_LANG` to translate the dialog; `en` (default) and `vi` ship, and a new language is one entry in `src/describe.js`.
+
 ### Tuning
 
 | Variable | Default | Effect |
@@ -175,6 +189,7 @@ Results shorter than 200 characters and results of local edit/search tools are s
 | `JEV_BASE_URL` | unset | any System One server (`<base>/v1/systemone`), e.g. a local Kev; takes precedence over every key |
 | `JEV_BASE_API_KEY` | unset | bearer key sent only to `JEV_BASE_URL` |
 | `JEV_GUARD_CONFIG` | `~/.jev-guard/config.json` | where `jev-guard key` stores the key |
+| `JEV_GUARD_LANG` | `en` | language of approval dialogs shown to humans (`en`, `vi`); the model always gets English |
 
 Scores must lie in 0–3 and probabilities in 0–1; anything else falls back to the default.
 
