@@ -121,8 +121,10 @@ export async function handleHook(input, { agent, env = process.env, fetchImpl, e
     if (event === "PermissionRequest") {
       return r.level === "deny" ? { hookSpecificOutput: { hookEventName: event, decision: { behavior: "deny", message: r.message } } } : null;
     }
-    const decision = (d) => ({ hookSpecificOutput: { hookEventName: event, permissionDecision: d, permissionDecisionReason: r.message } });
-    if (agent === "copilot") return { permissionDecision: r.level, permissionDecisionReason: r.message, ...decision(r.level) };
+    // An "ask" reason is shown to the human deciding, so it gets the readable prompt; a "deny" reason goes to the model.
+    const reasonFor = (d) => (d === "ask" ? r.prompt ?? r.message : r.message);
+    const decision = (d) => ({ hookSpecificOutput: { hookEventName: event, permissionDecision: d, permissionDecisionReason: reasonFor(d) } });
+    if (agent === "copilot") return { permissionDecision: r.level, permissionDecisionReason: reasonFor(r.level), ...decision(r.level) };
     if (r.level === "deny") return decision("deny");
     if (agent === "codex") {  // ask unsupported (Codex 0.154): warn the model and the user, let the call proceed
       return { systemMessage: r.message, hookSpecificOutput: { hookEventName: event, additionalContext: `${r.message}. Confirm with the user before running this or anything similar.` } };

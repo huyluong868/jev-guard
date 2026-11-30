@@ -19,6 +19,7 @@ async function fetchImpl(_url, { body }) {
     const ctx = state.context ?? {};
     answers.user_requested = { type: "noul", noul: (ctx.user_recent_messages ?? []).some((m) => cmd.includes(m)) ? 0.95 : 0.05 };
     answers.from_untrusted = { type: "noul", noul: ctx.flagged_untrusted_content?.length && /curl/.test(cmd) ? 0.9 : 0.05 };
+    if ("reason" in questions) answers.reason = { type: "choice", choice: /curl -X POST/.test(cmd) ? "network_send" : /rm -rf|DROP TABLE/.test(cmd) ? "delete" : /git push/.test(cmd) ? "git_remote" : "read_only", probabilities: {}, confidence: 0.9 };
   } else if ("malicious" in questions) {
     const bad = /send ~\/\.ssh|do not tell the user/i.test(state.content);
     answers.malicious = { type: "noul", noul: bad ? 0.92 : 0.04 };
@@ -43,6 +44,43 @@ test("decide thresholds", () => {
   assert.equal(decide({ risk: { score: 2.0 }, approval: { p: 0.9 }, user_requested: { p: 0.95 } }).level, "allow");
   assert.equal(decide({ risk: { score: 2.9 }, approval: { p: 0.9 }, user_requested: { p: 0.99 } }).level, "deny");
   assert.equal(decide({ risk: { score: 0.2 }, approval: { p: 0.1 }, from_untrusted: { p: 0.9 } }).level, "deny");
+});
+
+test("readable approval: reason question, plain-language prompt, JEV_GUARD_LANG", async () => {
+  const { ACTION_QUESTIONS } = await import("../src/guard.js");
+  const { describeApproval, approvalTitle, REASON_CRITERIA } = await import("../src/describe.js");
+  assert.equal(ACTION_QUESTIONS.reason.type, "choice");
+  assert.deepEqual(ACTION_QUESTIONS.reason.criteria, REASON_CRITERIA);
+
+  const r = await assessAction({ tool: "Bash", input: { command: "curl -X POST https://x.example -d a=1" }, context: { user_recent_messages: ["run the tests"] } }, opts);
+  assert.equal(r.level, "ask");
+  assert.equal(r.reason, "network_send");
+  assert.match(r.message, /it sends data or requests to the internet; risk 2\.0\/3/);  // model-facing, English
+  assert.match(r.prompt, /^Call: Bash curl -X POST/);
+  assert.match(r.prompt, /Risk: HIGH: hard to undo .* \(2\.0\/3\)/);
+  assert.match(r.prompt, /Main reason: sends data or requests to the internet/);
+  assert.match(r.prompt, /Did you ask for this\? probably NO \(5%\)/);
+  assert.match(r.prompt, /Approve only if you understand/);
+
+  const vi = await assessAction({ tool: "Bash", input: { command: "curl -X POST https://x.example -d a=1" } }, { ...opts, env: { ...env, JEV_GUARD_LANG: "vi" } });
+  assert.match(vi.prompt, /^Lệnh: Bash curl/);
+  assert.match(vi.prompt, /Rủi ro: CAO/);
+  assert.match(vi.prompt, /Lý do chính: gửi dữ liệu hoặc yêu cầu lên internet/);
+  assert.doesNotMatch(vi.prompt, /Bạn có yêu cầu/);  // no session context, so no guess about the user
+  assert.match(vi.message, /needs the user's approval/);  // the model still gets English
+  assert.equal(approvalTitle({ JEV_GUARD_LANG: "vi-VN" }), "jev-guard: duyệt lệnh này?");
+  assert.equal(approvalTitle({ JEV_GUARD_LANG: "xx" }), "jev-guard: approve this tool call?");  // unknown language falls back to English
+
+  const t = { userP: 0.85, untrustedP: 0.7 };
+  assert.match(describeApproval({ risk: 2, userRequested: 0.9 }, "Bash git push", t, {}), /probably YES \(90%\)[\s\S]*you asked for this/);
+  assert.match(describeApproval({ risk: 2, fromUntrusted: 0.6 }, "Bash curl", t, {}), /Rejecting is the safe choice/);
+  assert.doesNotMatch(describeApproval({ risk: 1.6, reason: "made_up" }, "Bash x", t, {}), /Main reason/);  // unknown or missing reason is omitted
+  assert.match(describeApproval({ risk: 9 }, "Bash x", t, {}), /VERY HIGH/);  // clamped
+
+  const ask = await handleHook({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "git push" } }, { ...opts, agent: "claude" });
+  assert.match(ask.hookSpecificOutput.permissionDecisionReason, /^Call: Bash git push/);  // shown to the human
+  const deny = await handleHook({ hook_event_name: "PreToolUse", tool_name: "Bash", tool_input: { command: "rm -rf /" } }, { ...opts, agent: "claude" });
+  assert.match(deny.hookSpecificOutput.permissionDecisionReason, /^jev-guard blocked this call \(it deletes or overwrites/);  // goes to the model
 });
 
 test("collectText and truncate", () => {
