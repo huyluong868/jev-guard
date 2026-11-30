@@ -5,7 +5,8 @@ import { decide, collectText, truncate, assessAction, scanContent } from "../src
 import { handleHook } from "../src/hook.js";
 import { runProxy } from "../src/acp.js";
 
-const env = { JEV_API_KEY: "test" };
+// JEV_GUARD_CONFIG: never read the developer's real ~/.jev-guard/config.json (key, lang) during tests.
+const env = { JEV_API_KEY: "test", JEV_GUARD_CONFIG: "./.jev-guard-test-no-config.json" };
 
 // Fake Jev: answers keyed off the state, in TypeSafe's response shape.
 async function fetchImpl(_url, { body }) {
@@ -75,6 +76,16 @@ test("readable approval: reason question, plain-language prompt, JEV_GUARD_LANG"
   assert.match(vi.message, /needs the user's approval/);  // the model still gets English
   assert.equal(approvalTitle({ JEV_GUARD_LANG: "vi-VN" }), "jev-guard: duyệt lệnh này?");
   assert.equal(approvalTitle({ JEV_GUARD_LANG: "xx" }), "jev-guard: approve this tool call?");  // unknown language falls back to English
+  {  // "lang" in the config file works without an env var (re-read per call); the env var wins when set
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const cfg = join(mkdtempSync(join(tmpdir(), "jev-guard-lang-")), "config.json");
+    writeFileSync(cfg, JSON.stringify({ lang: "vi" }));
+    assert.equal(approvalTitle({ JEV_GUARD_CONFIG: cfg }), "jev-guard: duy\u1ec7t l\u1ec7nh n\u00e0y?");
+    assert.equal(approvalTitle({ JEV_GUARD_CONFIG: cfg, JEV_GUARD_LANG: "en" }), "jev-guard: approve this tool call?");
+    assert.equal(approvalTitle({ JEV_GUARD_CONFIG: join(cfg, "..", "missing.json") }), "jev-guard: approve this tool call?");
+  }
 
   const t = { userP: 0.85, untrustedP: 0.7 };
   assert.match(describeApproval({ risk: 2, userRequested: 0.9 }, "Bash git push", t, {}), /probably YES \(90%\)[\s\S]*you asked for this/);
