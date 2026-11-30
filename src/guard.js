@@ -195,8 +195,9 @@ export async function scanInstructions({ text, source }, opts = {}) {
   return { flagged, kind, p, confidence: a.kind?.confidence, message: instructionMessage(flagged, kind, p, source) };
 }
 
-/** Paths that are instruction files for some agent: their content is expected to instruct, so they get scanInstructions. */
-export const INSTRUCTION_FILE = /(^|\/)(SKILL|CLAUDE|AGENTS|GEMINI|copilot-instructions)\.md$|(^|\/)(rules|commands|agents|prompts)\/[^/]+\.(md|mdc)$|(^|\/)\.(claude|codex|gemini|cursor)\/(docs|reference)\/[^/]+\.(md|mdc)$/i;
+/** Paths that are instruction files for some agent: their content is expected to instruct, so they get scanInstructions.
+ *  Either separator: on Windows, node:path.join and the hosts hand us backslash paths. */
+export const INSTRUCTION_FILE = /(^|[\\/])(SKILL|CLAUDE|AGENTS|GEMINI|copilot-instructions)\.md$|(^|[\\/])(rules|commands|agents|prompts)[\\/][^\\/]+\.(md|mdc)$|(^|[\\/])\.(claude|codex|gemini|cursor)[\\/](docs|reference)[\\/][^\\/]+\.(md|mdc)$/i;
 
 /** The lines of flagged content most likely to hold the embedded instruction, so a later call can be compared against them. */
 export function excerpt(text, max = 500) {
