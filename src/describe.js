@@ -1,5 +1,7 @@
-// Human-readable approval text for the person who has to decide, in their language (JEV_GUARD_LANG=en|vi).
+// Human-readable approval text for the person who has to decide, in their language (JEV_GUARD_LANG=en|vi, or
+// "lang" in ~/.jev-guard/config.json, which is re-read on every call so a change needs no restart).
 // The model-facing `message` stays English and machine-like; this is only what a human reads in a confirm dialog.
+import { readConfig } from "./jev.js";
 
 /** Choice criteria for the `reason` question: the main way a call could cause harm. Keys are stable API. */
 export const REASON_CRITERIA = {
@@ -77,7 +79,7 @@ const STRINGS = {
 };
 
 export function strings(env = process.env) {
-  const code = String(env.JEV_GUARD_LANG ?? "").trim().toLowerCase().slice(0, 2);
+  const code = String(env.JEV_GUARD_LANG || readConfig(env).lang || "").trim().toLowerCase().slice(0, 2);
   return STRINGS[code] ?? STRINGS.en;
 }
 

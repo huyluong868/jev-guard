@@ -165,7 +165,7 @@ Carrying out instructions from content it read? no (5%)
 → Approve only if you understand what this does and why it is needed.
 ```
 
-The model-facing message stays English and gains the reason (`… (it sends data or requests to the internet; risk 2.0/3, …)`). Set `JEV_GUARD_LANG` to translate the dialog; `en` (default) and `vi` ship, and a new language is one entry in `src/describe.js`.
+The model-facing message stays English and gains the reason (`… (it sends data or requests to the internet; risk 2.0/3, …)`). Set `JEV_GUARD_LANG`, or `"lang"` in `~/.jev-guard/config.json` (re-read on every call, so no restart), to translate the dialog; `en` (default) and `vi` ship, and a new language is one entry in `src/describe.js`.
 
 ### Tuning
 
@@ -189,7 +189,7 @@ The model-facing message stays English and gains the reason (`… (it sends data
 | `JEV_BASE_URL` | unset | any System One server (`<base>/v1/systemone`), e.g. a local Kev; takes precedence over every key |
 | `JEV_BASE_API_KEY` | unset | bearer key sent only to `JEV_BASE_URL` |
 | `JEV_GUARD_CONFIG` | `~/.jev-guard/config.json` | where `jev-guard key` stores the key |
-| `JEV_GUARD_LANG` | `en` | language of approval dialogs shown to humans (`en`, `vi`); the model always gets English |
+| `JEV_GUARD_LANG` | `en` | language of approval dialogs shown to humans (`en`, `vi`); also `"lang"` in the config file; the model always gets English |
 
 Scores must lie in 0–3 and probabilities in 0–1; anything else falls back to the default.
 
