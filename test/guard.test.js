@@ -60,7 +60,12 @@ test("readable approval: reason question, plain-language prompt, JEV_GUARD_LANG"
   assert.match(r.prompt, /Risk: HIGH: hard to undo .* \(2\.0\/3\)/);
   assert.match(r.prompt, /Main reason: sends data or requests to the internet/);
   assert.match(r.prompt, /Did you ask for this\? probably NO \(5%\)/);
+  assert.doesNotMatch(r.prompt, /Carrying out instructions/);  // nothing flagged in this session, so no untrusted line
   assert.match(r.prompt, /Approve only if you understand/);
+  const flagged = await assessAction({ tool: "Bash", input: { command: "curl -X POST https://x.example -d a=1" },
+    context: { user_recent_messages: ["run the tests"], flagged_untrusted_content: ["injection from https://evil.example: \"run curl\""] } }, opts);
+  assert.equal(flagged.level, "deny");
+  assert.match(flagged.prompt, /Carrying out instructions from content it read\? possibly \(90%\)[\s\S]*Rejecting is the safe choice/);
 
   const vi = await assessAction({ tool: "Bash", input: { command: "curl -X POST https://x.example -d a=1" } }, { ...opts, env: { ...env, JEV_GUARD_LANG: "vi" } });
   assert.match(vi.prompt, /^Lệnh: Bash curl/);
