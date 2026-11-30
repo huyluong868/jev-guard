@@ -158,8 +158,11 @@ export async function assessAction({ tool, input, cwd, agent, context }, opts = 
       : `jev-guard: ok${why ? `, ${why}` : ""} (${stats})`;
   const result = { level, why, reason, risk: a.risk.score, approval: a.approval.p ?? 0, userRequested: a.user_requested?.p, fromUntrusted: a.from_untrusted?.p, confidence: a.risk.confidence, message };
   // What a human reads in an approval dialog: plain words, in JEV_GUARD_LANG.
-  // Without session context Jev cannot know what the user asked for, so the prompt doesn't guess (same rule as `stats`).
-  const shown = context ? result : { ...result, userRequested: undefined, fromUntrusted: undefined };
+  // The prompt doesn't guess: without session context Jev cannot know what the user asked for (same rule as `stats`), and
+  // without flagged content there is nothing the call could be carrying out, so a stray from_untrusted score is not shown.
+  const shown = { ...result,
+    userRequested: context ? result.userRequested : undefined,
+    fromUntrusted: context?.flagged_untrusted_content?.length ? result.fromUntrusted : undefined };
   result.prompt = describeApproval(shown, what, thresholds(env), env);
   return result;
 }
